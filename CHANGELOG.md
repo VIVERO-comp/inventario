@@ -1,5 +1,10 @@
 # Cambios de Inventario Vivero Rose
 
+## 0.1.1
+
+- Primera versión firmada con actualizador para Mac y Windows. En Mac la firma es ad-hoc, sin notarización de Apple.
+- El inventario inicial incluye las fichas y cambios de datos subidos después de 0.1.0.
+
 ## 0.1.0
 
 - Inventario local de San Francisco con 187 registros originales.
