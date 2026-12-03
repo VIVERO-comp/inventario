@@ -3,6 +3,8 @@
 ## 0.1.1
 
 - Primera versión firmada con actualizador para Mac y Windows. En Mac la firma es ad-hoc, sin notarización de Apple.
+- Corrige el cierre al abrir la app: la configuración del actualizador (clave pública y endpoint) ahora está siempre en tauri.conf.json, así las compilaciones de prueba también arrancan.
+- Agrega el ícono de la aplicación (src-tauri/icons, referenciado en bundle.icon).
 - El inventario inicial incluye las fichas y cambios de datos subidos después de 0.1.0.
 
 ## 0.1.0

@@ -12,7 +12,7 @@ Aplicación de escritorio en español para el conteo físico. SQLite guarda regi
 
 ## Desarrollo
 
-Con Rust estable y Node instalados, ejecuta `npm ci`, `npm run tauri -- icon web/icon.svg` y `npm run tauri -- dev`. Las pruebas de datos se ejecutan con `cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml`.
+Con Rust estable y Node instalados, ejecuta `npm ci`, `npm run tauri -- dev`. Las pruebas de datos se ejecutan con `cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml`.
 
 ## Publicación
 

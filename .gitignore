@@ -3,5 +3,4 @@ src-tauri/target/
 *.key
 *.sqlite
 *.sqlite-*
-src-tauri/icons/
 src-tauri/gen/

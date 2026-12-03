@@ -53,7 +53,6 @@ jobs:
         with:
           targets: ${{ matrix.rust-targets }}
       - run: npm ci
-      - run: npm run tauri -- icon web/icon.svg
       - name: Compilar instalador de prueba
         if: ${{ !inputs.publish }}
         env:
