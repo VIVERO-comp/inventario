@@ -1,6 +1,6 @@
 # Cambios de Inventario Vivero Rose
 
-## Sin publicar (rama vista-tienda)
+## 0.1.2
 
 - Vista principal tipo tienda: cuadrícula de tarjetas con foto, nombre, descripción, altura, unidades y estado. Al tocar una tarjeta se abre la ficha actual. Se conservan la búsqueda y los filtros, y la vista de tabla sigue disponible con el botón «Tabla».
 - Las tarjetas usan las fotos guardadas en la base; sin foto muestran una imagen provisional. La descripción es el campo Observaciones.
