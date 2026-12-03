@@ -19,7 +19,7 @@
   <main>
     <section id="update" hidden><div><strong id="update-title"></strong><p id="update-note"></p></div><button id="install" class="primary">Actualizar y reiniciar</button></section>
     <div class="intro"><div><h1>Inventario físico</h1><p id="summary">Cargando inventario…</p></div><button id="check">Buscar actualización</button></div>
-    <div class="layout">
+    <div class="layout" id="layout">
       <section class="inventory" aria-label="Registros">
         <div class="filters">
           <input id="search" type="search" placeholder="Buscar planta, especie o código" aria-label="Buscar planta, especie o código">
@@ -28,7 +28,11 @@
             <option value="Grupo">Grupos</option><option value="Individual">Individuales</option>
             <option value="reserved">Reservados</option>
           </select>
+          <div class="views" role="group" aria-label="Tipo de vista">
+            <button id="view-store" type="button" aria-pressed="true">Tienda</button><button id="view-table" type="button" aria-pressed="false">Tabla</button>
+          </div>
         </div>
+        <div id="catalog" class="catalog" aria-label="Catálogo de plantas"></div>
         <div class="table-wrap">
           <table><thead><tr><th>Planta</th><th>Altura</th><th>Cant.</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table>
         </div>

@@ -4,11 +4,21 @@ const $ = (id) => document.getElementById(id);
 const { invoke } = window.__TAURI__.core;
 const { ask, open, save } = window.__TAURI__.dialog;
 const confirm = (message) => ask(message, { okLabel: "Sí", cancelLabel: "Cancelar" });
-const state = { model: null, selected: null, form: null, draft: null, dirty: false, checking: false, installing: false };
+const state = { view: "store", model: null, selected: null, form: null, draft: null, dirty: false, checking: false, installing: false };
 const formatter = new Intl.NumberFormat("es-PA");
 const searchText = (value) => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const quantity = (record) => record.cantidad === "" ? null : Number(record.cantidad);
 const dialog = $("modal");
+const photoCache = new Map();
+const photoQueue = [];
+let photoBusy = false;
+const photoObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    photoObserver.unobserve(entry.target);
+    queuePhoto(entry.target);
+  }
+}, { rootMargin: "300px" }) : null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -48,6 +58,101 @@ function hasPhoto(record) {
   return state.model.photos.some((photo) => photo.record_id === record.id_registro);
 }
 
+function firstPhoto(record) {
+  return state.model.photos.find((photo) => photo.record_id === record.id_registro);
+}
+
+function queuePhoto(image) {
+  const id = Number(image.dataset.photo);
+  if (photoCache.has(id)) { showPhoto(image, photoCache.get(id)); return; }
+  photoQueue.push(image);
+  nextPhoto();
+}
+
+function showPhoto(image, source) {
+  image.src = source;
+  image.closest(".card-photo")?.classList.add("has-photo");
+}
+
+async function nextPhoto() {
+  if (photoBusy) return;
+  photoBusy = true;
+  while (photoQueue.length) {
+    const image = photoQueue.shift();
+    const id = Number(image.dataset.photo);
+    try {
+      if (!photoCache.has(id)) photoCache.set(id, await invoke("read_photo", { id }));
+      showPhoto(image, photoCache.get(id));
+    } catch { /* la tarjeta conserva su imagen provisional */ }
+  }
+  photoBusy = false;
+}
+
+function hue(text) {
+  let value = 0;
+  for (const char of String(text)) value = (value * 31 + char.codePointAt(0)) % 360;
+  return value;
+}
+
+function description(record) {
+  const notes = (record.observaciones ?? "").trim();
+  if (notes) return notes;
+  return "Sin descripción todavía.";
+}
+
+function card(record, outstanding) {
+  const node = element("button", undefined, "card");
+  node.type = "button";
+  node.dataset.id = record.id_registro;
+  node.classList.toggle("selected", record.id_registro === state.selected);
+  node.setAttribute("aria-label", record.nombre_comercial_comun + ", " + record.id_registro);
+  const frame = element("div", undefined, "card-photo");
+  frame.style.setProperty("--tone", String(hue(record.id_planta || record.nombre_comercial_comun)));
+  const holder = element("div", undefined, "card-placeholder");
+  holder.setAttribute("aria-hidden", "true");
+  holder.append(element("span", "🌿", "leaf"), element("small", "Sin foto", "no-photo"));
+  frame.append(holder);
+  const photo = firstPhoto(record);
+  if (photo) {
+    const image = element("img");
+    image.alt = record.nombre_comercial_comun;
+    image.loading = "lazy";
+    image.dataset.photo = String(photo.id);
+    frame.append(image);
+    if (photoCache.has(photo.id)) showPhoto(image, photoCache.get(photo.id));
+    else if (photoObserver) photoObserver.observe(image);
+    else queuePhoto(image);
+  }
+  if (record.reservado) frame.append(element("span", "Reservado", "ribbon"));
+  const body = element("div", undefined, "card-body");
+  const known = quantity(record);
+  const chips = element("div", undefined, "chips");
+  if (record.altura_cm) chips.append(element("span", record.altura_cm + " cm", "pill"));
+  chips.append(element("span", known === null ? "Cantidad pendiente" : formatter.format(known - outstanding) + (known - outstanding === 1 ? " unidad" : " unidades"), "pill"));
+  const status = record.reservado ? "Reservado" : record.estado_conteo || "Pendiente";
+  chips.append(element("span", status, pending(record, outstanding) ? "pill warn" : "pill"));
+  body.append(element("h3", record.nombre_comercial_comun, "card-name"));
+  if (record.nombre_cientifico_probable) body.append(element("p", record.nombre_cientifico_probable, "card-science"));
+  body.append(element("p", description(record), "card-description"), chips, element("small", record.id_registro, "card-code"));
+  node.append(frame, body);
+  node.addEventListener("click", () => run(() => select(record.id_registro)));
+  return node;
+}
+
+function renderCatalog(results, counts) {
+  const cards = results.map((record) => card(record, counts.get(record.id_registro) ?? 0));
+  if (!cards.length) cards.push(element("p", "No hay registros para esta búsqueda.", "empty"));
+  $("catalog").replaceChildren(...cards);
+}
+
+function setView(view, remember = true) {
+  state.view = view === "table" ? "table" : "store";
+  $("layout").dataset.view = state.view;
+  $("view-store").setAttribute("aria-pressed", String(state.view === "store"));
+  $("view-table").setAttribute("aria-pressed", String(state.view === "table"));
+  if (remember) { try { localStorage.setItem("vista-inventario", state.view); } catch { /* sin almacenamiento */ } }
+}
+
 function pending(record, children) {
   if (record.reservado) return false;
   if (["Pendiente", "Por conciliar", "Reconteo pendiente", "Nuevo conteo pendiente", "Estimado"].includes(record.estado_conteo)) return true;
@@ -82,6 +187,7 @@ function renderRows() {
       element("td", known === null ? "—" : String(known - outstanding)), status);
     return tr;
   });
+  renderCatalog(results, counts);
   $("rows").replaceChildren(...rows);
   if (!rows.length) {
     const row = element("tr");
@@ -150,7 +256,7 @@ function renderDetails() {
       field("estado_conteo", "Conteo", values.estado_conteo, { choices: [...new Set(["Pendiente", "Contado", "Estimado", "Reconteo pendiente", "Por conciliar", "Nuevo conteo pendiente", values.estado_conteo ?? "Pendiente"])] })),
     field("estado_identificacion", "Identificación", values.estado_identificacion, { choices: [...new Set(["", "Pendiente", "Probable", "Confirmada", values.estado_identificacion ?? ""])] }),
     field("categoria_comercial", "Categoría", values.categoria_comercial),
-    field("observaciones", "Observaciones", values.observaciones, { multiline: true }),
+    field("observaciones", "Descripción (se muestra en la tarjeta)", values.observaciones, { multiline: true }),
     field("reason", "Motivo del cambio", values.reason, { required: true }),
     button("Guardar ficha", () => form.requestSubmit(), { primary: true, edit: true }),
   );
@@ -408,5 +514,8 @@ async function initialize() {
   await checkUpdate();
 }
 
+$("view-store").addEventListener("click", () => setView("store"));
+$("view-table").addEventListener("click", () => setView("table"));
+try { setView(localStorage.getItem("vista-inventario") ?? "store", false); } catch { setView("store", false); }
 $("retry").addEventListener("click", () => run(initialize));
 run(initialize);
