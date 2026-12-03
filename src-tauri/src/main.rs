@@ -83,17 +83,29 @@ async fn install_update(
 }
 
 #[cfg(feature = "desktop")]
+#[derive(Default)]
+struct Startup(Mutex<()>);
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+fn initialize(app: tauri::AppHandle, startup: State<'_, Startup>) -> Result<(), String> {
+    let _guard = startup.0.lock().map_err(err)?;
+    if app.try_state::<Database>().is_none() {
+        let root = app.path().app_data_dir().map_err(err)?;
+        app.manage(Database::open(root)?);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "desktop")]
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Mutex::new(Updates::default()))
-        .setup(|app| {
-            let root = app.path().app_data_dir()?;
-            app.manage(Database::open(root).map_err(std::io::Error::other)?);
-            Ok(())
-        })
+        .manage(Startup::default())
         .invoke_handler(tauri::generate_handler![
+            initialize,
             snapshot,
             save_record,
             split_record,

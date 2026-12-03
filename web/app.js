@@ -3,6 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const { invoke } = window.__TAURI__.core;
 const { ask, open, save } = window.__TAURI__.dialog;
+const confirm = (message) => ask(message, { okLabel: "Sí", cancelLabel: "Cancelar" });
 const state = { model: null, selected: null, form: null, draft: null, dirty: false, checking: false, installing: false };
 const formatter = new Intl.NumberFormat("es-PA");
 const searchText = (value) => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -56,6 +57,7 @@ function pending(record, children) {
 }
 
 function renderRows() {
+  if (!state.model) return;
   const counts = childCounts();
   const query = searchText($("search").value.trim());
   const filter = $("filter").value;
@@ -159,7 +161,7 @@ function renderDetails() {
       const { reason, ...changes } = readDraft().values;
       const updated = { ...record, ...changes, reservado: record?.reservado ?? false };
       const adjustsCount = record && ["cantidad", "altura_cm", "estado_conteo"].some((key) => record[key] !== updated[key]);
-      const approved = adjustsCount ? await ask("¿Autorizas cambiar los datos de conteo de " + record.id_registro + "?") : false;
+      const approved = adjustsCount ? await confirm("¿Autorizas cambiar los datos de conteo de " + record.id_registro + "?") : false;
       if (adjustsCount && !approved) return;
       await invoke("save_record", { record: updated, expected: form.expected, reason, approved });
       await reload(updated.id_registro);
@@ -277,7 +279,7 @@ async function reload(selected = state.selected) {
 
 async function select(id) {
   if (state.selected === id) return;
-  if (state.dirty && !(await ask("¿Descartar los cambios sin guardar en esta ficha?"))) return;
+  if (state.dirty && !(await confirm("¿Descartar los cambios sin guardar en esta ficha?"))) return;
   state.selected = id;
   state.dirty = false;
   renderRows();
@@ -337,7 +339,7 @@ async function importCsv() {
       const selected = entries.filter((_, index) => rows[index].checked);
       if (!selected.length) return notify("Selecciona al menos un registro.", true);
       const updates = selected.filter((entry) => entry.previous).length;
-      const approved = updates ? await ask("¿Autorizas reemplazar " + updates + " registros existentes con los valores mostrados?") : false;
+      const approved = updates ? await confirm("¿Autorizas reemplazar " + updates + " registros existentes con los valores mostrados?") : false;
       if (updates && !approved) return;
       await invoke("apply_import", { entries: selected, approved, reason: new FormData(form).get("reason") });
       dialog.close();
@@ -370,7 +372,7 @@ $("backup").addEventListener("click", () => run(async () => {
 }));
 $("restore").addEventListener("click", () => run(async () => {
   const path = await open({ filters: [{ name: "Respaldo", extensions: ["sqlite"] }] });
-  if (!path || !(await ask("¿Restaurar este respaldo? Se guardará una copia de la base actual."))) return;
+  if (!path || !(await confirm("¿Restaurar este respaldo? Se guardará una copia de la base actual."))) return;
   await invoke("restore", { path });
   await reload();
   notify("Respaldo restaurado.");
@@ -386,4 +388,25 @@ $("install").addEventListener("click", () => run(async () => {
 }));
 window.addEventListener("online", () => run(() => checkUpdate()));
 window.setInterval(() => run(() => checkUpdate()), 300_000);
-run(async () => { await reload(); await checkUpdate(); });
+async function initialize() {
+  const buttons = [...document.querySelectorAll("header button, #check")];
+  for (const node of buttons) node.disabled = true;
+  $("retry").hidden = true;
+  $("summary").textContent = "Abriendo inventario…";
+  notify("");
+  try {
+    await invoke("initialize");
+    await reload();
+  } catch (error) {
+    $("summary").textContent = "El inventario está pendiente de abrir.";
+    notify("No se pudo abrir o migrar SQLite. " + error, true);
+    $("retry").hidden = false;
+    return;
+  }
+  for (const node of buttons) node.disabled = false;
+  enforceUpdate();
+  await checkUpdate();
+}
+
+$("retry").addEventListener("click", () => run(initialize));
+run(initialize);
