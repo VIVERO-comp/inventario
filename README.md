@@ -18,7 +18,7 @@ Con Rust estable y Node instalados, ejecuta `npm ci`, `npm run tauri -- icon web
 
 El workflow **Inventario de escritorio** compila un instalador Mac universal y uno Windows x64. Las compilaciones de prueba se descargan como artefactos de Actions. Una ejecución manual con `publish` prepara una versión firmada en borrador en GitHub Releases.
 
-Para publicar, configura la variable `TAURI_UPDATER_PUBLIC_KEY` y los secretos `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Para Mac configura también `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` y `APPLE_TEAM_ID` para firma y notarización. Usa la misma clave del actualizador en las versiones sucesivas y conserva una copia privada.
+Para publicar, configura la variable `TAURI_UPDATER_PUBLIC_KEY` y los secretos `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Si no hay certificado de Apple, la publicación de Mac usa firma ad-hoc y no se notaria. Para firmar con Developer ID y notariar, configura también `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` y `APPLE_TEAM_ID`. Usa la misma clave del actualizador en las versiones sucesivas y conserva una copia privada.
 
 Incrementa las versiones de Cargo.toml, tauri.conf.json y package.json, actualiza los archivos lock y añade las notas a CHANGELOG.md. Revisa los instaladores, sus firmas y el manifiesto latest.json antes de publicar el borrador. Prueba la actualización obligatoria con dos versiones firmadas consecutivas y con una base que contenga una reserva, una foto declarada original por el vivero, un cambio con historial y un respaldo. Conserva el mismo identificador de aplicación en ambas versiones.
 
