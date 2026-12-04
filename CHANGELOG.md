@@ -1,5 +1,11 @@
 # Cambios de Inventario Vivero Rose
 
+## 0.1.5
+
+- Importar costos desde un CSV de esta computadora (Más › Importar costos). Se empatan por ID de registro y se guardan solo en la base local.
+- Costo unitario y costo total (cantidad × costo) en cada tarjeta y en la ficha; total por tipo y total general. Donde no hay costo dice «Sin costo».
+- Opción «Borrar costos importados». Las actualizaciones y los respaldos conservan los costos.
+
 ## 0.1.4
 
 - Catálogo por tipo de planta: título grande con el total y debajo una fila de tarjetas, una por altura.

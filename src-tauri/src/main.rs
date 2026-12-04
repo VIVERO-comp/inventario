@@ -164,6 +164,9 @@ fn main() {
             backup,
             restore,
             save_draft,
+            preview_costs,
+            import_costs,
+            clear_costs,
             check_update,
             update_info,
             install_update

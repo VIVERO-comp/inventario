@@ -314,3 +314,12 @@ tr:last-child td { border-bottom: 0; }
   .care-list dt { border-bottom: 0; }
   .filters select { flex: 1 1 45%; }
 }
+
+/* costos locales */
+.product-cost { margin: .35rem 0 0; font-size: .82rem; font-weight: 600; color: #1d5b3a; }
+.product-cost.none, .type-cost.none, .specimen-cost.none { color: #8a8f8c; font-weight: 500; }
+.type-meta { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.type-cost { font-size: .85rem; font-weight: 600; color: #1d5b3a; }
+.specimen-cost { margin: .2rem 0; color: #1d5b3a; font-weight: 600; }
+.stat.cost strong { color: #1d5b3a; }
+.cost-preview { margin: 0 0 .8rem; padding-left: 1.1rem; line-height: 1.5; }

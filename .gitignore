@@ -4,3 +4,7 @@ src-tauri/target/
 *.sqlite
 *.sqlite-*
 src-tauri/gen/
+
+# Costos reales: solo en la computadora del usuario, nunca en el repositorio.
+costos*.csv
+inventario-costos-privado/

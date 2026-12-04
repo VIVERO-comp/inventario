@@ -13,6 +13,8 @@ const listen = window.__TAURI__.event?.listen ?? (async () => () => {});
 const confirmAsk = (message) => ask(message, { okLabel: "Sí", cancelLabel: "Cancelar" });
 const formatter = new Intl.NumberFormat("es-PA");
 const fmt = (n) => formatter.format(n);
+const moneyFormatter = new Intl.NumberFormat("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n) => "$" + moneyFormatter.format(n);
 const norm = (value) => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const SALE_STATES = ["Disponible", "Reservada", "Recién vendida", "Vendida", "Enfermería"];
 const CARE_FIELDS = [
@@ -198,6 +200,7 @@ function buildTypes() {
     if (!shared.has(id)) shared.set(id, new Set());
     shared.get(id).add(record.id_planta);
   }
+  const costs = new Map((state.model.costs?.records ?? []).map((c) => [c.record_id, c]));
   const byId = new Map();
   for (const record of state.model.records) {
     const key = record.id_planta || record.id_registro;
@@ -222,11 +225,19 @@ function buildTypes() {
       const units = known === null ? null : Math.max(known - (counts.get(record.id_registro) ?? 0), 0);
       record._units = units;
       record._state = saleState(record, external);
+      const cost = costs.get(record.id_registro);
+      record._cost = cost?.costo_unitario ?? null;
+      record._costSource = cost?.fuente ?? "";
+      record._costTotal = record._cost !== null && units !== null ? record._cost * units : null;
       if (units === null) { tally.unknown += 1; continue; }
       tally.total += units;
       tally[record._state] += units;
     }
     type.tally = tally;
+    type.cost = {
+      total: type.records.reduce((sum, r) => sum + (r._costTotal ?? 0), 0),
+      missing: type.records.filter((r) => r._costTotal === null).length,
+    };
     type.search = norm([type.name, type.science, type.id, type.category, ...type.records.map((r) => r.id_registro + " " + r.observaciones)].join(" "));
     types.push(type);
   }
@@ -421,6 +432,55 @@ function countsLine(tally) {
   return line;
 }
 
+/* ---------- costos (solo en la base local de esta computadora) ---------- */
+
+const costsLoaded = () => (state.model?.costs?.rows ?? 0) > 0;
+
+function costUnitText(record) {
+  return record._cost === null ? "Sin costo" : money(record._cost) + " c/u";
+}
+
+function costTotalText(record) {
+  if (record._cost === null) return "Sin costo";
+  if (record._costTotal === null) return "total pendiente (sin cantidad)";
+  return "total " + money(record._costTotal);
+}
+
+function typeCostText(type) {
+  if (type.cost.missing === type.records.length) return "Sin costo";
+  return "Costo " + money(type.cost.total) + (type.cost.missing ? " · " + type.cost.missing + " sin costo" : "");
+}
+
+async function importCosts() {
+  const path = await open({ filters: [{ name: "Costos CSV", extensions: ["csv"] }] });
+  if (!path) return;
+  const preview = await invoke("preview_costs", { path });
+  const matched = preview.records.filter((c) => c.costo_unitario !== null).length;
+  const list = el("ul", undefined, "cost-preview");
+  list.append(
+    el("li", fmt(preview.rows) + " filas en el archivo, " + fmt(preview.with_cost) + " con costo."),
+    el("li", fmt(matched) + " de " + fmt(state.model.records.length) + " registros del inventario recibirán costo."),
+  );
+  if (preview.unmatched.length) list.append(el("li", fmt(preview.unmatched.length) + " códigos no coinciden con el inventario: " + preview.unmatched.slice(0, 8).join(", ") + (preview.unmatched.length > 8 ? "…" : "")));
+  const note = el("p", "Los costos se guardan solo en la base de datos de esta computadora. No se publican, no van al sitio web ni al repositorio. Reemplazan los costos importados antes; se guarda un respaldo automático.", "muted small");
+  const actions = el("div", undefined, "dialog-actions");
+  actions.append(btn("Cancelar", closeDialog, { variant: "ghost" }), btn("Importar costos", () => run(async () => {
+    await invoke("import_costs", { path });
+    closeDialog();
+    await reload();
+    notify("Costos importados en esta computadora.");
+  }), { variant: "primary", edit: true }));
+  showDialog(el("h2", "Importar costos"), list, note, actions);
+}
+
+async function clearCosts() {
+  if (!costsLoaded()) return notify("No hay costos importados.");
+  if (!(await confirmAsk("¿Borrar los costos importados de esta computadora? Se guardará un respaldo automático antes."))) return;
+  await invoke("clear_costs");
+  await reload();
+  notify("Costos borrados.");
+}
+
 function recordMatches(record, f) {
   if (f.height && !matchesHeight(record, f.height)) return false;
   if (f.availability === "sin-cantidad" && record._units !== null) return false;
@@ -456,6 +516,11 @@ function productCard(record, type) {
   body.append(top,
     el("p", record._units === null ? "Cantidad pendiente" : fmt(record._units) + (record._units === 1 ? " unidad" : " unidades"), "product-qty"),
     el("p", record.id_registro, "product-id"));
+  if (costsLoaded()) {
+    const cost = el("p", undefined, "product-cost" + (record._cost === null ? " none" : ""));
+    cost.textContent = record._cost === null ? "Sin costo" : costUnitText(record) + " · " + costTotalText(record);
+    body.append(cost);
+  }
   card.append(media, body);
   card.addEventListener("click", () => run(() => openSheet(type.id, record.id_registro)));
   return card;
@@ -471,6 +536,7 @@ function typeSection(type, records) {
   title.addEventListener("click", () => run(() => openSheet(type.id)));
   const meta = el("div", undefined, "type-meta");
   meta.append(el("span", type.category + " · " + type.id, "muted"));
+  if (costsLoaded()) meta.append(el("span", typeCostText(type), "type-cost" + (type.cost.missing === type.records.length ? " none" : "")));
   const tools = el("div", undefined, "type-tools");
   tools.append(
     btn("", () => photoFlow(type, "camera"), { icon: "camera", variant: "icon", title: "Tomar foto", edit: true }),
@@ -521,7 +587,7 @@ function renderCatalog() {
   const records = state.model.records.length;
   const units = state.types.reduce((sum, t) => sum + t.tally.total, 0);
   const withPhoto = state.types.filter((t) => t.own.length || t.refs.length).length;
-  $("summary").textContent = fmt(nodes.filter((n) => n.classList.contains("type-row")).length) + " de " + fmt(state.types.length) + " tipos · " + fmt(records) + " registros · " + fmt(units) + " unidades · " + fmt(withPhoto) + " tipos con foto · v" + state.model.version;
+  $("summary").textContent = fmt(nodes.filter((n) => n.classList.contains("type-row")).length) + " de " + fmt(state.types.length) + " tipos · " + fmt(records) + " registros · " + fmt(units) + " unidades · " + fmt(withPhoto) + " tipos con foto" + (costsLoaded() ? " · costo total " + money(state.types.reduce((sum, t) => sum + t.cost.total, 0)) + " (" + fmt(state.types.reduce((sum, t) => sum + t.cost.missing, 0)) + " registros sin costo)" : "") + " · v" + state.model.version;
   $("f-clear").hidden = !Object.values(f).some(Boolean);
   enforceUpdate();
 }
@@ -599,6 +665,7 @@ function specimenCard(record) {
     record.control_sugerido, record.estado_conteo || "Conteo pendiente",
   ];
   info.append(el("p", facts.join(" · "), "muted small"));
+  if (costsLoaded()) info.append(el("p", record._cost === null ? "Sin costo" : "Costo unitario " + money(record._cost) + " · " + (record._costTotal === null ? "costo total pendiente (sin cantidad)" : "costo total " + money(record._costTotal)) + (record._costSource ? " · fuente: " + record._costSource : ""), "specimen-cost small" + (record._cost === null ? " none" : "")));
   if (record.observaciones) info.append(el("p", record.observaciones, "small"));
   if (record.id_registro_origen) info.append(el("p", "Derivado de " + record.id_registro_origen, "muted small"));
   if (photos.length) {
@@ -684,6 +751,7 @@ function renderSheet() {
   stats.append(stat("Total", fmt(type.tally.total)), stat("Disponibles", fmt(type.tally.Disponible), "ok"), stat("Reservadas", fmt(type.tally.Reservada), "warn"),
     stat("Vendidas", fmt(sold), "muted"), stat("Enfermería", fmt(type.tally["Enfermería"]), "nurse"));
   if (type.tally.unknown) stats.append(stat("Filas sin cantidad", fmt(type.tally.unknown), "pending"));
+  if (costsLoaded()) stats.append(stat(type.cost.missing ? "Costo total · " + type.cost.missing + " sin costo" : "Costo total", type.cost.missing === type.records.length ? "Sin costo" : money(type.cost.total), "cost"));
   const photoNote = el("p", undefined, "muted small");
   photoNote.textContent = [
     type.refs.length ? type.refs.length + " foto(s) de referencia del tipo, recuperadas de las originales del 1/12; no acreditan a un ejemplar concreto." : "",
@@ -1225,6 +1293,8 @@ $("f-clear").addEventListener("click", () => {
 $("search").addEventListener("input", () => { if (state.page !== "inventario") setPage("inventario"); });
 for (const tab of document.querySelectorAll("[data-page]")) tab.addEventListener("click", () => setPage(tab.dataset.page));
 $("new").addEventListener("click", () => run(() => editDialog(null)));
+$("import-costs").addEventListener("click", () => { $("menu").open = false; run(importCosts); });
+$("clear-costs").addEventListener("click", () => { $("menu").open = false; run(clearCosts); });
 $("import-refs").addEventListener("click", () => { $("menu").open = false; run(importReferences); });
 $("check").addEventListener("click", () => { $("menu").open = false; run(() => checkUpdate(true)); });
 $("import").addEventListener("click", () => { $("menu").open = false; run(importCsv); });

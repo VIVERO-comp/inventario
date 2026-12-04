@@ -150,6 +150,7 @@ impl Database {
             }
             tx.commit().map_err(err)?;
         }
+        ensure_costs(db.connection.get_mut().map_err(err)?)?;
         Ok(db)
     }
 
@@ -360,6 +361,7 @@ pub struct Snapshot {
     draft: Option<String>,
     update_required: Option<String>,
     sale_states: Option<String>,
+    costs: CostView,
 }
 
 #[cfg(feature = "desktop")]
@@ -393,6 +395,7 @@ pub fn snapshot(app: tauri::AppHandle, db: State<'_, Database>) -> Result<Snapsh
         history,
         draft: setting(&connection, "draft")?,
         sale_states: setting(&connection, "estados_externos")?,
+        costs: cost_view(&connection)?,
     })
 }
 
@@ -976,7 +979,9 @@ pub fn restore(
     let operation = rusqlite::backup::Backup::new(&source, &mut connection).map_err(err)?;
     operation
         .run_to_completion(64, std::time::Duration::from_millis(20), None)
-        .map_err(err)
+        .map_err(err)?;
+    drop(operation);
+    ensure_costs(&connection)
 }
 
 #[cfg(feature = "desktop")]
@@ -994,6 +999,291 @@ pub fn save_draft(db: State<'_, Database>, draft: String) -> Result<(), String> 
         connection.execute("INSERT INTO settings VALUES('draft',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [draft]).map_err(err)?;
     }
     Ok(())
+}
+
+/* ---------- costos: solo en la base local de esta computadora ---------- */
+// Los costos nunca viajan en el paquete, el repositorio ni las publicaciones:
+// el usuario los importa desde un CSV local y quedan en la SQLite local.
+
+const COST_COLUMNS: [&str; 5] = ["codigo", "planta", "altura", "costo_unitario", "fuente"];
+
+fn ensure_costs(connection: &Connection) -> Result<(), String> {
+    connection
+        .execute_batch(
+            "CREATE TABLE IF NOT EXISTS costs (codigo TEXT NOT NULL, altura TEXT NOT NULL, planta TEXT NOT NULL, costo_unitario REAL, fuente TEXT NOT NULL, PRIMARY KEY(codigo, altura));",
+        )
+        .map_err(err)
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct CostRow {
+    pub codigo: String,
+    pub planta: String,
+    pub altura: String,
+    pub costo_unitario: Option<f64>,
+    pub fuente: String,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct RecordCost {
+    record_id: String,
+    costo_unitario: Option<f64>,
+    fuente: String,
+    coincidencia: &'static str,
+}
+
+#[derive(Debug, Default, Serialize, PartialEq)]
+pub struct CostView {
+    rows: usize,
+    with_cost: usize,
+    records: Vec<RecordCost>,
+    unmatched: Vec<String>,
+    imported_at: Option<String>,
+}
+
+fn normalize_height(value: &str) -> String {
+    value
+        .to_lowercase()
+        .replace(['–', '—'], "-")
+        .replace("cm", "")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect()
+}
+
+fn parse_money(raw: &str, line: usize) -> Result<Option<f64>, String> {
+    let mut text: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
+    for prefix in ["B/.", "US$", "USD", "$"] {
+        if let Some(rest) = text.strip_prefix(prefix) {
+            text = rest.to_string();
+        }
+    }
+    // Vacío o «sin costo» significa que no hay costo (no es cero).
+    if text.is_empty() || text.to_lowercase() == "sincosto" {
+        return Ok(None);
+    }
+    let text = if text.contains(',') && !text.contains('.') {
+        text.replace(',', ".")
+    } else {
+        text.replace(',', "")
+    };
+    match text.parse::<f64>() {
+        Ok(value) if value.is_finite() && (0.0..=10_000_000.0).contains(&value) => Ok(Some(value)),
+        _ => Err(format!("Costo inválido en la fila {line}: «{raw}».")),
+    }
+}
+
+fn parse_costs(bytes: &[u8]) -> Result<Vec<CostRow>, String> {
+    let mut reader = csv::ReaderBuilder::new()
+        .flexible(true)
+        .from_reader(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes));
+    let headers = reader.headers().map_err(err)?.clone();
+    let mut index = [0usize; 5];
+    for (slot, column) in index.iter_mut().zip(COST_COLUMNS) {
+        *slot = headers
+            .iter()
+            .position(|header| header.trim().eq_ignore_ascii_case(column))
+            .ok_or(format!(
+                "Falta la columna {column}. Se esperan: codigo,planta,altura,costo_unitario,fuente."
+            ))?;
+    }
+    let mut keys = std::collections::HashSet::new();
+    let mut rows = Vec::new();
+    for (number, result) in reader.records().enumerate() {
+        let line = number + 2;
+        let record = result.map_err(err)?;
+        let get = |i: usize| record.get(index[i]).unwrap_or("").trim().to_string();
+        if record.iter().all(|value| value.trim().is_empty()) {
+            continue;
+        }
+        let row = CostRow {
+            codigo: get(0),
+            planta: get(1),
+            altura: get(2),
+            costo_unitario: parse_money(&get(3), line)?,
+            fuente: get(4),
+        };
+        if row.codigo.is_empty() {
+            return Err(format!("Falta el código en la fila {line}."));
+        }
+        if !keys.insert((row.codigo.clone(), normalize_height(&row.altura))) {
+            return Err(format!(
+                "Código y altura repetidos en la fila {line}: {} {}.",
+                row.codigo, row.altura
+            ));
+        }
+        rows.push(row);
+    }
+    if rows.is_empty() {
+        return Err("El CSV de costos no tiene filas.".into());
+    }
+    Ok(rows)
+}
+
+/// Asigna a cada registro el costo más específico: ID de registro, registro de
+/// origen, código de planta + altura y, por último, código de planta sin altura.
+fn match_costs(records: &[Record], costs: &[CostRow]) -> (Vec<RecordCost>, Vec<String>) {
+    let mut used = vec![false; costs.len()];
+    let mut matched = Vec::new();
+    for record in records {
+        let height = normalize_height(&record.altura_cm);
+        let rules: [(&'static str, Box<dyn Fn(&CostRow) -> bool>); 4] = [
+            (
+                "registro",
+                Box::new(|c: &CostRow| c.codigo == record.id_registro),
+            ),
+            (
+                "registro de origen",
+                Box::new(|c: &CostRow| {
+                    !record.id_registro_origen.is_empty() && c.codigo == record.id_registro_origen
+                }),
+            ),
+            (
+                "planta y altura",
+                Box::new(|c: &CostRow| {
+                    c.codigo == record.id_planta
+                        && !height.is_empty()
+                        && normalize_height(&c.altura) == height
+                }),
+            ),
+            (
+                "planta",
+                Box::new(|c: &CostRow| c.codigo == record.id_planta && c.altura.is_empty()),
+            ),
+        ];
+        for (label, rule) in rules.iter() {
+            if let Some(position) = costs.iter().position(|cost| rule(cost)) {
+                used[position] = true;
+                matched.push(RecordCost {
+                    record_id: record.id_registro.clone(),
+                    costo_unitario: costs[position].costo_unitario,
+                    fuente: costs[position].fuente.clone(),
+                    coincidencia: label,
+                });
+                break;
+            }
+        }
+    }
+    let unmatched = costs
+        .iter()
+        .zip(used)
+        .filter(|(_, used)| !used)
+        .map(|(cost, _)| {
+            [cost.codigo.as_str(), cost.altura.as_str()]
+                .iter()
+                .filter(|v| !v.is_empty())
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect();
+    (matched, unmatched)
+}
+
+fn load_costs(connection: &Connection) -> Result<Vec<CostRow>, String> {
+    let mut statement = connection
+        .prepare("SELECT codigo, planta, altura, costo_unitario, fuente FROM costs ORDER BY rowid")
+        .map_err(err)?;
+    let rows = statement
+        .query_map([], |r| {
+            Ok(CostRow {
+                codigo: r.get(0)?,
+                planta: r.get(1)?,
+                altura: r.get(2)?,
+                costo_unitario: r.get(3)?,
+                fuente: r.get(4)?,
+            })
+        })
+        .map_err(err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(err)?;
+    Ok(rows)
+}
+
+fn build_cost_view(records: &[Record], costs: &[CostRow], imported_at: Option<String>) -> CostView {
+    let (matched, unmatched) = match_costs(records, costs);
+    CostView {
+        rows: costs.len(),
+        with_cost: costs.iter().filter(|c| c.costo_unitario.is_some()).count(),
+        records: matched,
+        unmatched,
+        imported_at,
+    }
+}
+
+fn cost_view(connection: &Connection) -> Result<CostView, String> {
+    let costs = load_costs(connection)?;
+    if costs.is_empty() {
+        return Ok(CostView::default());
+    }
+    Ok(build_cost_view(
+        &all_records(connection)?,
+        &costs,
+        setting(connection, "costos_importados")?,
+    ))
+}
+
+fn replace_costs(tx: &Transaction<'_>, costs: &[CostRow]) -> Result<(), String> {
+    tx.execute("DELETE FROM costs", []).map_err(err)?;
+    for cost in costs {
+        tx.execute(
+            "INSERT INTO costs(codigo, planta, altura, costo_unitario, fuente) VALUES(?1,?2,?3,?4,?5)",
+            params![cost.codigo, cost.planta, cost.altura, cost.costo_unitario, cost.fuente],
+        )
+        .map_err(err)?;
+    }
+    tx.execute(
+        "INSERT INTO settings VALUES('costos_importados', strftime('%Y-%m-%dT%H:%M:%SZ','now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        [],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+fn clear_cost_rows(connection: &Connection) -> Result<(), String> {
+    connection
+        .execute_batch("DELETE FROM costs; DELETE FROM settings WHERE key='costos_importados';")
+        .map_err(err)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn preview_costs(db: State<'_, Database>, path: PathBuf) -> Result<CostView, String> {
+    let costs = parse_costs(&read_limited(&path, MAX_CSV_SIZE)?)?;
+    let connection = db.connection.lock().map_err(err)?;
+    Ok(build_cost_view(&all_records(&connection)?, &costs, None))
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn import_costs(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    path: PathBuf,
+) -> Result<CostView, String> {
+    let costs = parse_costs(&read_limited(&path, MAX_CSV_SIZE)?)?;
+    {
+        let connection = db.connection.lock().map_err(err)?;
+        editable(&connection, &app)?;
+    }
+    db.automatic_backup("antes-de-importar-costos")?;
+    let mut connection = db.connection.lock().map_err(err)?;
+    let tx = connection.transaction().map_err(err)?;
+    replace_costs(&tx, &costs)?;
+    tx.commit().map_err(err)?;
+    cost_view(&connection)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn clear_costs(app: tauri::AppHandle, db: State<'_, Database>) -> Result<(), String> {
+    {
+        let connection = db.connection.lock().map_err(err)?;
+        editable(&connection, &app)?;
+    }
+    db.automatic_backup("antes-de-borrar-costos")?;
+    let connection = db.connection.lock().map_err(err)?;
+    clear_cost_rows(&connection)
 }
 
 #[cfg(test)]
@@ -1195,5 +1485,122 @@ mod tests {
                 "{id} todavía tiene metadatos EXIF"
             );
         }
+    }
+
+    // Datos de EJEMPLO, inventados para la prueba: no son costos reales.
+    const EJEMPLO_COSTOS: &str = "codigo,planta,altura,costo_unitario,fuente\n\
+SF-001,Palma múltiple (EJEMPLO),150,$12.50,EJEMPLO\n\
+SF-001,Palma múltiple (EJEMPLO),,\"9,75\",EJEMPLO\n\
+SF-089-002,Ejemplo,,40,EJEMPLO\n\
+SF-002,Palma roja (EJEMPLO),40–60 cm,,EJEMPLO sin costo\n\
+SF-001-003,Palma múltiple (EJEMPLO),200,Sin costo,EJEMPLO\n\
+SF-999,No existe (EJEMPLO),,1,EJEMPLO\n";
+
+    #[test]
+    fn example_costs_match_records_and_survive_backup_and_reopen() {
+        let costs = parse_costs(EJEMPLO_COSTOS.as_bytes()).unwrap();
+        assert_eq!(costs.len(), 6);
+        assert_eq!(costs[4].costo_unitario, None);
+        assert_eq!(costs[0].costo_unitario, Some(12.5));
+        assert_eq!(costs[1].costo_unitario, Some(9.75));
+        assert_eq!(costs[3].costo_unitario, None);
+        let records = parse_csv(SEED.as_bytes()).unwrap();
+        let view = build_cost_view(&records, &costs, None);
+        let find = |id: &str| view.records.iter().find(|c| c.record_id == id).cloned();
+        let exact = find("SF-001-002").unwrap();
+        assert_eq!(
+            (exact.costo_unitario, exact.coincidencia),
+            (Some(12.5), "planta y altura")
+        );
+        let general = find("SF-001-001").unwrap();
+        assert_eq!(
+            (general.costo_unitario, general.coincidencia),
+            (Some(9.75), "planta")
+        );
+        assert_eq!(find("SF-089-002").unwrap().coincidencia, "registro");
+        let blank = find("SF-002-001").unwrap();
+        assert_eq!(
+            (blank.costo_unitario, blank.coincidencia),
+            (None, "planta y altura")
+        );
+        assert!(find("SF-002-002").is_none());
+        let explicit = find("SF-001-003").unwrap();
+        assert_eq!(
+            (explicit.costo_unitario, explicit.coincidencia),
+            (None, "registro")
+        );
+        assert_eq!(view.unmatched, vec!["SF-999".to_string()]);
+        assert!(parse_costs(
+            b"codigo,planta,altura,costo_unitario,fuente\nSF-001,x,10,abc,EJEMPLO\n"
+        )
+        .is_err());
+        assert!(parse_costs(b"codigo,planta,costo_unitario\nSF-001,x,1\n").is_err());
+        assert!(parse_costs(
+            b"codigo,planta,altura,costo_unitario,fuente\nSF-001,x,150,1,E\nSF-001,x,150 cm,2,E\n"
+        )
+        .is_err());
+
+        let root = test_root("costos");
+        let db = Database::open(root.clone()).unwrap();
+        {
+            let mut connection = db.connection.lock().unwrap();
+            let tx = connection.transaction().unwrap();
+            replace_costs(&tx, &costs).unwrap();
+            tx.commit().unwrap();
+            let view = cost_view(&connection).unwrap();
+            assert_eq!((view.rows, view.with_cost), (6, 4));
+            assert!(view.imported_at.is_some());
+        }
+        // El respaldo previo a una actualización conserva los costos.
+        let path = db.automatic_backup("actualizacion").unwrap();
+        let copy = Connection::open(&path).unwrap();
+        assert_eq!(load_costs(&copy).unwrap().len(), 6);
+        drop(copy);
+        drop(db);
+        // Al reabrir (como tras instalar una versión nueva) siguen ahí.
+        let reopened = Database::open(root.clone()).unwrap();
+        {
+            let connection = reopened.connection.lock().unwrap();
+            assert_eq!(load_costs(&connection).unwrap(), costs);
+            clear_cost_rows(&connection).unwrap();
+            assert_eq!(cost_view(&connection).unwrap(), CostView::default());
+        }
+        drop(reopened);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn no_real_cost_files_are_bundled() {
+        let ignore = include_str!("../../.gitignore");
+        assert!(ignore.lines().any(|l| l.trim() == "costos*.csv"));
+        assert!(ignore
+            .lines()
+            .any(|l| l.trim() == "inventario-costos-privado/"));
+        assert!(!SEED.contains("costo"));
+    }
+
+    /// Valida un CSV privado sin copiarlo al repositorio. Solo imprime conteos.
+    /// VIVERO_COSTOS_CSV=/ruta/costos.csv cargo test -- --ignored validar_costos_privados
+    #[test]
+    #[ignore]
+    fn validar_costos_privados() {
+        let path = std::env::var("VIVERO_COSTOS_CSV").expect("Falta VIVERO_COSTOS_CSV");
+        let costs = parse_costs(&fs::read(path).unwrap()).unwrap();
+        let records = parse_csv(SEED.as_bytes()).unwrap();
+        let view = build_cost_view(&records, &costs, None);
+        let by_record = view
+            .records
+            .iter()
+            .filter(|c| c.coincidencia == "registro")
+            .count();
+        let priced = view
+            .records
+            .iter()
+            .filter(|c| c.costo_unitario.is_some())
+            .count();
+        println!(
+            "filas={} con_costo={} sin_costo={} registros_empatados={} por_id_registro={} registros_con_costo={} codigos_sin_registro={}",
+            view.rows, view.with_cost, view.rows - view.with_cost, view.records.len(), by_record, priced, view.unmatched.len()
+        );
     }
 }
