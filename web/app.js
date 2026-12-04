@@ -633,7 +633,7 @@ function renderSheet() {
   const photoNote = el("p", undefined, "muted small");
   photoNote.textContent = [
     type.refs.length ? type.refs.length + " foto(s) de referencia del tipo, recuperadas de las originales del 1/12; no acreditan a un ejemplar concreto." : "",
-    type.pending.length ? type.pending.length + " foto(s) de referencia recuperadas pendientes de importar en esta computadora (Más › Importar fotos de referencia)." : "",
+    type.pending.length ? type.pending.length + " foto(s) de referencia no están en el paquete; puedes importarlas a mano (Más › Importar fotos de referencia)." : "",
     type.missing.length ? type.missing.length + " foto(s) original(es) citadas en el CSV no se encontraron (" + type.missing.slice(0, 3).join(", ") + (type.missing.length > 3 ? "…" : "") + ")." : "",
   ].filter(Boolean).join(" ");
   hero.append(stats, photoNote);
@@ -1099,7 +1099,7 @@ async function importReferences() {
   for (const key of [...photoCache.keys()]) if (String(key).startsWith("ref:")) photoCache.delete(key);
   await loadReferences();
   await reload();
-  notify(count ? count + " fotos de referencia importadas. Quedan solo en esta computadora." : "No se encontraron fotos F###.jpg en esa carpeta.", !count);
+  notify(count ? count + " fotos de referencia importadas. Sustituyen o completan las que ya vienen en la app, solo en esta computadora." : "No se encontraron fotos F###.jpg en esa carpeta.", !count);
 }
 
 function renderRefsNote() {
@@ -1107,7 +1107,7 @@ function renderRefsNote() {
   const pending = [...state.refs.recoverable].filter((id) => !state.refs.set.has(id)).length;
   note.hidden = !pending;
   if (!pending) return;
-  note.replaceChildren(el("span", pending + " fotos de referencia recuperadas (originales del 1/12) todavía no están en esta computadora. Están en la carpeta privada de Drive; no se incluyen en la app porque el repositorio es público."),
+  note.replaceChildren(el("span", pending + " fotos de referencia no vienen en este paquete. Puedes importarlas a mano; siguen siendo referencia del tipo, no de un ejemplar."),
     btn("Importar fotos de referencia", importReferences, { small: true, edit: true }));
 }
 

@@ -1,5 +1,5 @@
 {
- "nota": "Las fotos de referencia NO van dentro de la app ni del repositorio (el repositorio es público y las fotos son privadas). Se importan en cada computadora con «Más › Importar fotos de referencia» desde la carpeta privada de Drive.",
+ "nota": "104 fotos de referencia del 1/12 van en el paquete de la app (src-tauri/resources/fotos), sin EXIF ni GPS, etiquetadas «Referencia del tipo». No se asignan a un ejemplar ni a una altura. El menú «Importar fotos de referencia» sigue disponible para sustituirlas o completarlas en una computadora. No incluyen datos de clientes ni costos.",
  "fuente": "Drive «Inventario San Francisco (privado)» › 1 Programa › inventario-sf-fotos-20261202.zip (fotos originales del 1/12/2026, emparejadas por ID de foto y nombre de archivo original)",
  "formato": "JPEG máx. 1200 px, calidad 80",
  "recuperables": [

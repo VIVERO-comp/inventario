@@ -7,7 +7,7 @@ use std::{
     sync::Mutex,
 };
 #[cfg(feature = "desktop")]
-use tauri::State;
+use tauri::{Manager, State};
 
 const SEED: &str = include_str!("../../inventario.csv");
 const SCHEMA: i64 = 1;
@@ -785,20 +785,57 @@ pub fn list_references(dest: &Path) -> Result<Vec<String>, String> {
     Ok(ids)
 }
 
+/// Une las fotos del paquete de la app con las importadas a mano. Las importadas sustituyen a las del paquete.
+pub fn available_references(local: &Path, bundled: &Path) -> Result<Vec<String>, String> {
+    let mut ids: std::collections::BTreeSet<String> = list_references(local)?.into_iter().collect();
+    ids.extend(list_references(bundled)?);
+    Ok(ids.into_iter().collect())
+}
+
+/// Lee una foto de referencia: primero la carpeta local (importada) y, si no está, la del paquete.
+pub fn read_reference_bytes(local: &Path, bundled: &Path, id: &str) -> Result<Vec<u8>, String> {
+    let id = reference_id(&format!("{id}.jpg")).ok_or("Foto de referencia inválida.")?;
+    let name = format!("{id}.jpg");
+    let imported = local.join(&name);
+    let path = if imported.is_file() {
+        imported
+    } else {
+        bundled.join(name)
+    };
+    read_limited(&path, MAX_REFERENCE_SIZE)
+}
+
 #[cfg(feature = "desktop")]
-#[tauri::command]
-pub fn reference_photos(db: State<'_, Database>) -> Result<Vec<String>, String> {
-    list_references(&db.reference_dir())
+fn bundled_photos_dir(app: &tauri::AppHandle) -> PathBuf {
+    let Ok(root) = app.path().resource_dir() else {
+        return PathBuf::new();
+    };
+    for candidate in [root.join("fotos"), root.join("resources").join("fotos")] {
+        if candidate.is_dir() {
+            return candidate;
+        }
+    }
+    // En desarrollo el directorio de recursos suele ser src-tauri/.
+    root.join("resources").join("fotos")
 }
 
 #[cfg(feature = "desktop")]
 #[tauri::command]
-pub fn read_reference(db: State<'_, Database>, id: String) -> Result<String, String> {
-    let id = reference_id(&format!("{id}.jpg")).ok_or("Foto de referencia inválida.")?;
-    let bytes = read_limited(
-        &db.reference_dir().join(format!("{id}.jpg")),
-        MAX_REFERENCE_SIZE,
-    )?;
+pub fn reference_photos(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+) -> Result<Vec<String>, String> {
+    available_references(&db.reference_dir(), &bundled_photos_dir(&app))
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn read_reference(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> Result<String, String> {
+    let bytes = read_reference_bytes(&db.reference_dir(), &bundled_photos_dir(&app), &id)?;
     Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes)))
 }
 
@@ -1125,6 +1162,38 @@ mod tests {
         assert_eq!(import_references(&source, &dest).unwrap(), 2);
         assert_eq!(list_references(&dest).unwrap(), vec!["F006", "F007"]);
         assert_eq!(reference_id("../F001.jpg"), None);
+
+        let bundled = root.join("paquete").join("fotos");
+        fs::create_dir_all(&bundled).unwrap();
+        fs::write(bundled.join("F006.jpg"), b"\xff\xd8\xffbundled-old").unwrap();
+        fs::write(bundled.join("F010.jpg"), jpeg).unwrap();
+        let available = available_references(&dest, &bundled).unwrap();
+        assert_eq!(available, vec!["F006", "F007", "F010"]);
+        let preferred = read_reference_bytes(&dest, &bundled, "F006").unwrap();
+        assert_eq!(
+            preferred, jpeg,
+            "la foto importada a mano prevalece sobre la del paquete"
+        );
+        assert_eq!(read_reference_bytes(&dest, &bundled, "F010").unwrap(), jpeg);
+        assert!(read_reference_bytes(&dest, &bundled, "../F001").is_err());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bundled_reference_photos_are_complete_jpegs_without_exif() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/fotos");
+        let ids = list_references(&dir).unwrap();
+        assert_eq!(ids.len(), 104);
+        assert!(ids.contains(&"F006".to_string()));
+        assert!(ids.contains(&"F149".to_string()));
+        for id in &ids {
+            let bytes = fs::read(dir.join(format!("{id}.jpg"))).unwrap();
+            assert_eq!(photo_mime(&bytes).as_deref(), Ok("image/jpeg"));
+            assert!(
+                !bytes.windows(2).any(|w| w == [0xff, 0xe1])
+                    && !bytes.windows(4).any(|w| w == *b"Exif"),
+                "{id} todavía tiene metadatos EXIF"
+            );
+        }
     }
 }
