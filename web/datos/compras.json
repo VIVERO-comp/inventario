@@ -1,0 +1,607 @@
+{
+ "fuente": "recepcion_2026-11-30_revision.csv",
+ "lineas": [
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ficus elástica verde grande",
+   "cantidad": "1",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ficus altissima grande",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Cordilina loro",
+   "cantidad": "2",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Keniano",
+   "cantidad": "1",
+   "estado": "nombre científico pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Planta de flor roja",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Caliandra",
+   "cantidad": "2",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Palma abanico",
+   "cantidad": "4",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Alocasia variegada XXL",
+   "cantidad": "2",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Alocasia verde XXL",
+   "cantidad": "2",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Monstera",
+   "cantidad": "2",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Palma rafia grande",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Palma majestad",
+   "cantidad": "4",
+   "estado": "identificada probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Dieffenbachia grande",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Dieffenbachia mediana",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Aglaonema mediana",
+   "cantidad": "6",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Aglaonema Barbie",
+   "cantidad": "6",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Pie de niño",
+   "cantidad": "12",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ciprés azul",
+   "cantidad": "2",
+   "estado": "dos posibles",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Calistemo grande",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Sauce llorón",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Cordilina grande",
+   "cantidad": "2",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ciprés grande",
+   "cantidad": "6",
+   "estado": "6 contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ciprés italiano",
+   "cantidad": "3",
+   "estado": "3 contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Palma catecú",
+   "cantidad": "2",
+   "estado": "2 identificadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Yuca variegada",
+   "cantidad": "24",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Veranera",
+   "cantidad": "2",
+   "estado": "2 rosadas contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Cheflera 2 gal",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Cheflera 1 gal",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Almendro",
+   "cantidad": "4",
+   "estado": "4 contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Ciprés mediano",
+   "cantidad": "4",
+   "estado": "4 contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Sagones / chopones",
+   "cantidad": "4",
+   "estado": "4 posibles helechos japoneses",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Texas nevado grande",
+   "cantidad": "2",
+   "estado": "2 contadas",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Cocolera",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Aglaonema verde",
+   "cantidad": "6",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Lirio araña grande",
+   "cantidad": "4",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma robelina 80 cm",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Agave americano",
+   "cantidad": "3",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Heliconia Golden Torch",
+   "cantidad": "6",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Cordilina",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Monstera costilla de Adán",
+   "cantidad": "6",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus elástica",
+   "cantidad": "6",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus lyrata pote 50",
+   "cantidad": "1",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus lyrata pote 28",
+   "cantidad": "3",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus Bambino",
+   "cantidad": "5",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus lyrata pote 28",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Mangle plateado",
+   "cantidad": "4",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Clusia hoja grande",
+   "cantidad": "6",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma cola de zorro",
+   "cantidad": "2",
+   "estado": "2 posibles",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Pasto amor",
+   "cantidad": "12",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Ficus aurea",
+   "cantidad": "2",
+   "estado": "2 probables",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Canción de la India",
+   "cantidad": "3",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Jacarandá",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Pitecelobio uña de gato",
+   "cantidad": "4",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Chirca",
+   "cantidad": "2",
+   "estado": "2 contadas identificación probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma robelina 150 cm",
+   "cantidad": "3",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Cala grande",
+   "cantidad": "4",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma licuala",
+   "cantidad": "6",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Monstera adansonii enana",
+   "cantidad": "12",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Helecho calaguala",
+   "cantidad": "6",
+   "estado": "6 según compra reconteo pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Caladio",
+   "cantidad": "12",
+   "estado": "identificado",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Alocasia tortuga",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Bastón del emperador",
+   "cantidad": "4",
+   "estado": "4 costus blancos posibles",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma Macarthur grande",
+   "cantidad": "1",
+   "estado": "identificación probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Palma Macarthur",
+   "cantidad": "2",
+   "estado": "identificación probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Filodendro Tiraran",
+   "cantidad": "4",
+   "estado": "filodendro verde probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jardines Urbanos",
+   "planta": "Oreja de elefante morada",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Heliconia",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Cordilina",
+   "cantidad": "3",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Palma Lica",
+   "cantidad": "2",
+   "estado": "licuala probable",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Palma del viajero",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Palma del viajero",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Bijao ornamental",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Millonaria surtida",
+   "cantidad": "6",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Yuca ornamental",
+   "cantidad": "4",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Drácena Anita",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Gigantium",
+   "cantidad": "1",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Lirios sencillos",
+   "cantidad": "4",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Monstera matizada",
+   "cantidad": "1",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Cordilina grande",
+   "cantidad": "1",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Cheflera",
+   "cantidad": "2",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Árbol santo",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Ave del paraíso",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Cordilina posible hoja ancha",
+   "cantidad": "2",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Crotos surtidos",
+   "cantidad": "4",
+   "estado": "reconteo",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Jehomay",
+   "planta": "Yuca",
+   "cantidad": "2",
+   "estado": "identificada",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  },
+  {
+   "proveedor": "Finca Tule",
+   "planta": "Alocasia, pote de 2 gal",
+   "cantidad": "2",
+   "estado": "identificación pendiente",
+   "nota": "Recepción completa reportada; no implica conteo individual"
+  }
+ ]
+}

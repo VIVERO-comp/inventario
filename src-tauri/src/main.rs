@@ -6,7 +6,7 @@ use inventory::*;
 #[cfg(feature = "desktop")]
 use std::sync::Mutex;
 #[cfg(feature = "desktop")]
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 #[cfg(feature = "desktop")]
 use tauri_plugin_updater::UpdaterExt;
 
@@ -47,6 +47,31 @@ async fn check_update(
 }
 
 #[cfg(feature = "desktop")]
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    current: String,
+    version: Option<String>,
+    notes: Option<String>,
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+fn update_info(
+    app: tauri::AppHandle,
+    updates: State<'_, Mutex<Updates>>,
+) -> Result<UpdateInfo, String> {
+    let state = updates.lock().map_err(err)?;
+    Ok(UpdateInfo {
+        current: app.package_info().version.to_string(),
+        version: state.pending.as_ref().map(|update| update.version.clone()),
+        notes: state
+            .pending
+            .as_ref()
+            .and_then(|update| update.body.clone()),
+    })
+}
+
+#[cfg(feature = "desktop")]
 #[tauri::command]
 async fn install_update(
     app: tauri::AppHandle,
@@ -66,9 +91,24 @@ async fn install_update(
         update
     };
     let result = async {
+        let _ = app.emit("update-progress", serde_json::json!({ "stage": "backup" }));
         db.automatic_backup("actualizacion")?;
+        let mut downloaded: u64 = 0;
+        let progress = app.clone();
+        let finished = app.clone();
         update
-            .download_and_install(|_, _| {}, || {})
+            .download_and_install(
+                move |chunk, total| {
+                    downloaded += chunk as u64;
+                    let _ = progress.emit(
+                        "update-progress",
+                        serde_json::json!({ "stage": "download", "downloaded": downloaded, "total": total }),
+                    );
+                },
+                move || {
+                    let _ = finished.emit("update-progress", serde_json::json!({ "stage": "install" }));
+                },
+            )
             .await
             .map_err(err)
     }
@@ -79,6 +119,7 @@ async fn install_update(
         state.pending = Some(update);
         return Err(error);
     }
+    let _ = app.emit("update-progress", serde_json::json!({ "stage": "restart" }));
     app.restart();
 }
 
@@ -113,11 +154,18 @@ fn main() {
             apply_import,
             export_csv,
             add_photo,
+            add_photo_data,
+            delete_photo,
+            set_main_photo,
+            reference_photos,
+            read_reference,
+            import_reference_photos,
             read_photo,
             backup,
             restore,
             save_draft,
             check_update,
+            update_info,
             install_update
         ])
         .run(tauri::generate_context!())

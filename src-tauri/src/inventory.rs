@@ -14,6 +14,7 @@ const SCHEMA: i64 = 1;
 const APPLICATION_ID: i64 = 0x56525346;
 const MAX_CSV_SIZE: u64 = 16 * 1024 * 1024;
 const MAX_PHOTO_SIZE: u64 = 25 * 1024 * 1024;
+const MAX_REFERENCE_SIZE: u64 = 10 * 1024 * 1024;
 
 pub fn err(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -150,6 +151,10 @@ impl Database {
             tx.commit().map_err(err)?;
         }
         Ok(db)
+    }
+
+    pub fn reference_dir(&self) -> PathBuf {
+        self.root.join("fotos-referencia")
     }
 
     pub fn automatic_backup(&self, reason: &str) -> Result<PathBuf, String> {
@@ -333,6 +338,7 @@ struct Photo {
     id: i64,
     record_id: String,
     name: String,
+    principal: bool,
 }
 
 #[derive(Serialize)]
@@ -353,26 +359,14 @@ pub struct Snapshot {
     history: Vec<History>,
     draft: Option<String>,
     update_required: Option<String>,
+    sale_states: Option<String>,
 }
 
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn snapshot(app: tauri::AppHandle, db: State<'_, Database>) -> Result<Snapshot, String> {
     let connection = db.connection.lock().map_err(err)?;
-    let mut photo_query = connection
-        .prepare("SELECT id,record_id,name FROM photos ORDER BY id")
-        .map_err(err)?;
-    let photos = photo_query
-        .query_map([], |r| {
-            Ok(Photo {
-                id: r.get(0)?,
-                record_id: r.get(1)?,
-                name: r.get(2)?,
-            })
-        })
-        .map_err(err)?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(err)?;
+    let photos = photo_list(&connection)?;
     let mut history_query = connection
         .prepare("SELECT record_id,field,previous,current,reason,at FROM history ORDER BY id DESC")
         .map_err(err)?;
@@ -398,6 +392,7 @@ pub fn snapshot(app: tauri::AppHandle, db: State<'_, Database>) -> Result<Snapsh
         photos,
         history,
         draft: setting(&connection, "draft")?,
+        sale_states: setting(&connection, "estados_externos")?,
     })
 }
 
@@ -632,6 +627,195 @@ pub fn export_csv(db: State<'_, Database>, path: PathBuf) -> Result<(), String> 
     fs::write(path, contents).map_err(err)
 }
 
+fn photo_mime(bytes: &[u8]) -> Result<&'static str, String> {
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Ok("image/jpeg")
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Ok("image/png")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Ok("image/webp")
+    } else {
+        Err("Selecciona una foto JPEG, PNG o WebP.".into())
+    }
+}
+
+fn principal_key(record_id: &str) -> String {
+    format!("foto_principal:{record_id}")
+}
+
+/// Guarda una foto en la ficha indicada. Devuelve el ID de la foto (la existente si ya estaba).
+pub fn insert_photo(
+    connection: &Connection,
+    record_id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> Result<i64, String> {
+    if bytes.len() as u64 > MAX_PHOTO_SIZE {
+        return Err("El archivo supera el tamaño admitido.".into());
+    }
+    let mime = photo_mime(bytes)?;
+    let name = name.trim();
+    if name.is_empty() || name.len() > 200 {
+        return Err("La foto no tiene un nombre válido.".into());
+    }
+    if record_for(connection, record_id)?.is_none() {
+        return Err("La ficha de la foto no existe.".into());
+    }
+    connection.execute("INSERT INTO photos(record_id,name,mime,bytes) VALUES(?1,?2,?3,?4) ON CONFLICT(record_id,bytes) DO NOTHING", params![record_id, name, mime, bytes]).map_err(err)?;
+    connection
+        .query_row(
+            "SELECT id FROM photos WHERE record_id=?1 AND bytes=?2",
+            params![record_id, bytes],
+            |r| r.get(0),
+        )
+        .map_err(err)
+}
+
+/// Elimina una foto adjunta y deja constancia en el historial.
+pub fn remove_photo(tx: &Transaction<'_>, id: i64, reason: &str) -> Result<(), String> {
+    reason_required(reason)?;
+    let (record_id, name): (String, String) = tx
+        .query_row("SELECT record_id,name FROM photos WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .map_err(err)?
+        .ok_or("La foto ya no existe.")?;
+    tx.execute("DELETE FROM photos WHERE id=?1", [id])
+        .map_err(err)?;
+    tx.execute(
+        "DELETE FROM settings WHERE key=?1 AND value=?2",
+        params![principal_key(&record_id), id.to_string()],
+    )
+    .map_err(err)?;
+    log_change(
+        tx,
+        &record_id,
+        "Foto",
+        Some(&name),
+        Some("Eliminada"),
+        reason,
+    )
+}
+
+/// Marca la foto como principal de su ficha.
+pub fn choose_principal(connection: &Connection, id: i64) -> Result<(), String> {
+    let record_id: String = connection
+        .query_row("SELECT record_id FROM photos WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
+        .optional()
+        .map_err(err)?
+        .ok_or("La foto ya no existe.")?;
+    connection.execute("INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![principal_key(&record_id), id.to_string()]).map_err(err)?;
+    Ok(())
+}
+
+fn photo_list(connection: &Connection) -> Result<Vec<Photo>, String> {
+    let mut query = connection
+        .prepare("SELECT p.id,p.record_id,p.name,COALESCE(s.value = CAST(p.id AS TEXT),0) FROM photos p LEFT JOIN settings s ON s.key = 'foto_principal:' || p.record_id ORDER BY p.id")
+        .map_err(err)?;
+    let photos = query
+        .query_map([], |r| {
+            Ok(Photo {
+                id: r.get(0)?,
+                record_id: r.get(1)?,
+                name: r.get(2)?,
+                principal: r.get::<_, i64>(3)? != 0,
+            })
+        })
+        .map_err(err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(err);
+    photos
+}
+
+/// Nombre válido de foto de referencia: F + 3 dígitos + .jpg (p. ej. F006.jpg).
+fn reference_id(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    let stem = lower
+        .strip_suffix(".jpg")
+        .or_else(|| lower.strip_suffix(".jpeg"))?;
+    let digits = stem.strip_prefix('f')?;
+    (digits.len() == 3 && digits.bytes().all(|b| b.is_ascii_digit())).then(|| format!("F{digits}"))
+}
+
+/// Copia las fotos de referencia (F###.jpg) de una carpeta elegida por el usuario
+/// (o de su subcarpeta «fotos») a la carpeta privada de la app. Devuelve cuántas copió.
+pub fn import_references(source: &Path, dest: &Path) -> Result<usize, String> {
+    fs::create_dir_all(dest).map_err(err)?;
+    let mut folders = vec![source.to_path_buf()];
+    if source.join("fotos").is_dir() {
+        folders.push(source.join("fotos"));
+    }
+    let mut copied = 0;
+    for folder in folders {
+        for entry in fs::read_dir(&folder).map_err(err)? {
+            let path = entry.map_err(err)?.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(id) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(reference_id)
+            else {
+                continue;
+            };
+            let bytes = read_limited(&path, MAX_REFERENCE_SIZE)?;
+            if photo_mime(&bytes) != Ok("image/jpeg") {
+                continue;
+            }
+            fs::write(dest.join(format!("{id}.jpg")), bytes).map_err(err)?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
+}
+
+pub fn list_references(dest: &Path) -> Result<Vec<String>, String> {
+    if !dest.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut ids = fs::read_dir(dest)
+        .map_err(err)?
+        .filter_map(|entry| entry.ok()?.file_name().to_str().and_then(reference_id))
+        .collect::<Vec<_>>();
+    ids.sort();
+    Ok(ids)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn reference_photos(db: State<'_, Database>) -> Result<Vec<String>, String> {
+    list_references(&db.reference_dir())
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn read_reference(db: State<'_, Database>, id: String) -> Result<String, String> {
+    let id = reference_id(&format!("{id}.jpg")).ok_or("Foto de referencia inválida.")?;
+    let bytes = read_limited(
+        &db.reference_dir().join(format!("{id}.jpg")),
+        MAX_REFERENCE_SIZE,
+    )?;
+    Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes)))
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn import_reference_photos(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    path: PathBuf,
+) -> Result<usize, String> {
+    {
+        let connection = db.connection.lock().map_err(err)?;
+        editable(&connection, &app)?;
+    }
+    import_references(&path, &db.reference_dir())
+}
+
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn add_photo(
@@ -639,25 +823,61 @@ pub fn add_photo(
     db: State<'_, Database>,
     record_id: String,
     path: PathBuf,
-) -> Result<(), String> {
+) -> Result<i64, String> {
     let bytes = read_limited(&path, MAX_PHOTO_SIZE)?;
-    let mime = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        "image/jpeg"
-    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        "image/png"
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        "image/webp"
-    } else {
-        return Err("Selecciona una foto original JPEG, PNG o WebP.".into());
-    };
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or("La foto no tiene un nombre válido.")?;
+        .ok_or("La foto no tiene un nombre válido.")?
+        .to_owned();
     let connection = db.connection.lock().map_err(err)?;
     editable(&connection, &app)?;
-    connection.execute("INSERT INTO photos(record_id,name,mime,bytes) VALUES(?1,?2,?3,?4) ON CONFLICT(record_id,bytes) DO NOTHING", params![record_id,name,mime,bytes]).map_err(err)?;
-    Ok(())
+    insert_photo(&connection, &record_id, &name, &bytes)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn add_photo_data(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    record_id: String,
+    name: String,
+    data: String,
+) -> Result<i64, String> {
+    if data.len() as u64 > MAX_PHOTO_SIZE * 4 / 3 + 8 {
+        return Err("El archivo supera el tamaño admitido.".into());
+    }
+    let bytes = STANDARD.decode(data.trim()).map_err(err)?;
+    let connection = db.connection.lock().map_err(err)?;
+    editable(&connection, &app)?;
+    insert_photo(&connection, &record_id, &name, &bytes)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn delete_photo(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    id: i64,
+    reason: String,
+) -> Result<(), String> {
+    let mut connection = db.connection.lock().map_err(err)?;
+    editable(&connection, &app)?;
+    let tx = connection.transaction().map_err(err)?;
+    remove_photo(&tx, id, &reason)?;
+    tx.commit().map_err(err)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn set_main_photo(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    id: i64,
+) -> Result<(), String> {
+    let connection = db.connection.lock().map_err(err)?;
+    editable(&connection, &app)?;
+    choose_principal(&connection, id)
 }
 
 #[cfg(feature = "desktop")]
@@ -845,6 +1065,66 @@ mod tests {
         assert_eq!(gate(&connection, "0.10.0").unwrap(), None);
         drop(connection);
         drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn photos_can_be_added_marked_and_removed() {
+        let root = test_root("fotos");
+        let db = Database::open(root.clone()).unwrap();
+        let mut connection = db.connection.lock().unwrap();
+        let jpeg = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+        let png = *b"\x89PNG\r\n\x1a\n1234";
+        assert!(insert_photo(&connection, "SF-001-001", "x.txt", b"hola").is_err());
+        assert!(insert_photo(&connection, "NO-EXISTE", "a.jpg", &jpeg).is_err());
+        let first = insert_photo(&connection, "SF-001-001", "a.jpg", &jpeg).unwrap();
+        assert_eq!(
+            insert_photo(&connection, "SF-001-001", "a.jpg", &jpeg).unwrap(),
+            first
+        );
+        let second = insert_photo(&connection, "SF-001-001", "b.png", &png).unwrap();
+        choose_principal(&connection, second).unwrap();
+        let photos = photo_list(&connection).unwrap();
+        assert_eq!(photos.len(), 2);
+        assert!(photos.iter().any(|p| p.id == second && p.principal));
+        assert!(photos.iter().any(|p| p.id == first && !p.principal));
+        let tx = connection.transaction().unwrap();
+        assert!(remove_photo(&tx, second, " ").is_err());
+        remove_photo(&tx, second, "Foto equivocada").unwrap();
+        tx.commit().unwrap();
+        let photos = photo_list(&connection).unwrap();
+        assert_eq!(photos.len(), 1);
+        assert!(setting(&connection, "foto_principal:SF-001-001")
+            .unwrap()
+            .is_none());
+        let logged: u64 = connection
+            .query_row("SELECT count(*) FROM history WHERE field='Foto'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(logged, 1);
+        assert_eq!(all_records(&connection).unwrap().len(), 187);
+        drop(connection);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reference_photos_import_only_valid_jpegs() {
+        let root = test_root("referencias");
+        let source = root.join("zip");
+        fs::create_dir_all(source.join("fotos")).unwrap();
+        let jpeg = [0xff, 0xd8, 0xff, 0xe0, 9, 9];
+        fs::write(source.join("fotos").join("F006.jpg"), jpeg).unwrap();
+        fs::write(source.join("F007.JPEG"), jpeg).unwrap();
+        fs::write(source.join("F008.jpg"), b"no es jpeg").unwrap();
+        fs::write(source.join("SF-001.jpg"), jpeg).unwrap();
+        fs::write(source.join("F1234.jpg"), jpeg).unwrap();
+        let dest = root.join("app").join("fotos-referencia");
+        assert_eq!(list_references(&dest).unwrap(), Vec::<String>::new());
+        assert_eq!(import_references(&source, &dest).unwrap(), 2);
+        assert_eq!(list_references(&dest).unwrap(), vec!["F006", "F007"]);
+        assert_eq!(reference_id("../F001.jpg"), None);
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -2,47 +2,110 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inventario Vivero Rose</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="mark" aria-hidden="true">VR</span><div><strong>Vivero Rose</strong><small>San Francisco · Inventario físico</small></div></div>
-    <div class="actions">
-      <button id="import">Importar CSV</button><button id="export">Exportar CSV</button>
-      <button id="backup">Respaldar</button><button id="restore">Restaurar</button>
-      <button class="primary" id="new" data-mutation>Agregar planta</button>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">VR</span><div><strong>Vivero Rose</strong><small>San Francisco · Inventario</small></div></div>
+    <nav class="tabs" aria-label="Secciones">
+      <button type="button" data-page="inventario" aria-pressed="true">Inventario</button>
+      <button type="button" data-page="compras" aria-pressed="false">Compras</button>
+      <button type="button" data-page="movil" aria-pressed="false">Móvil</button>
+    </nav>
+    <label class="search"><span class="sr-only">Buscar</span><span class="icon" data-icon="search" aria-hidden="true"></span>
+      <input id="search" type="search" placeholder="Buscar planta, especie o ID" autocomplete="off"></label>
+    <div class="top-actions">
+      <details class="menu" id="menu">
+        <summary class="btn ghost" aria-label="Más acciones"><span class="icon" data-icon="more" aria-hidden="true"></span><span class="hide-sm">Más</span></summary>
+        <div class="menu-list">
+          <button type="button" id="import" data-mutation>Importar CSV</button>
+          <button type="button" id="import-refs" data-mutation>Importar fotos de referencia</button>
+          <button type="button" id="export">Exportar CSV</button>
+          <button type="button" id="backup">Respaldar</button>
+          <button type="button" id="restore" data-mutation>Restaurar respaldo</button>
+          <button type="button" id="check">Buscar actualización</button>
+        </div>
+      </details>
+      <button type="button" class="btn primary" id="new" data-mutation><span class="icon" data-icon="plus" aria-hidden="true"></span><span class="hide-sm">Agregar planta</span></button>
     </div>
   </header>
+
+  <div id="update-banner" class="update-banner" hidden>
+    <span>Actualización obligatoria pendiente. Solo consulta: la edición está bloqueada hasta actualizar.</span>
+    <button type="button" class="btn small" id="update-reopen">Actualizar ahora</button>
+  </div>
+
   <main>
-    <section id="update" hidden><div><strong id="update-title"></strong><p id="update-note"></p></div><button id="install" class="primary">Actualizar y reiniciar</button></section>
-    <div class="intro"><div><h1>Inventario físico</h1><p id="summary">Cargando inventario…</p></div><button id="check">Buscar actualización</button></div>
-    <div class="layout" id="layout">
-      <section class="inventory" aria-label="Registros">
+    <section id="page-inventario" class="page">
+      <div class="toolbar">
         <div class="filters">
-          <input id="search" type="search" placeholder="Buscar planta, especie o código" aria-label="Buscar planta, especie o código">
-          <select id="filter" aria-label="Filtrar registros">
-            <option value="">Todo el inventario</option><option value="pending">Pendientes</option>
-            <option value="Grupo">Grupos</option><option value="Individual">Individuales</option>
-            <option value="reserved">Reservados</option>
+          <select id="f-category" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+          <select id="f-height" aria-label="Altura">
+            <option value="">Todas las alturas</option><option value="0-50">Hasta 50 cm</option><option value="50-100">50 a 100 cm</option>
+            <option value="100-200">100 a 200 cm</option><option value="200-">Más de 200 cm</option><option value="none">Sin altura</option>
           </select>
-          <div class="views" role="group" aria-label="Tipo de vista">
-            <button id="view-store" type="button" aria-pressed="true">Tienda</button><button id="view-table" type="button" aria-pressed="false">Tabla</button>
-          </div>
+          <select id="f-availability" aria-label="Disponibilidad">
+            <option value="">Toda disponibilidad</option><option value="Disponible">Con disponibles</option><option value="Reservada">Con reservadas</option>
+            <option value="Vendida">Con vendidas</option><option value="Enfermería">En enfermería</option><option value="sin-cantidad">Cantidad pendiente</option>
+          </select>
+          <select id="f-photos" aria-label="Fotos">
+            <option value="">Todas las fotos</option><option value="pendientes">Fotos pendientes</option><option value="sin-ejemplar">Sin foto del ejemplar</option><option value="con-foto">Con foto</option>
+          </select>
+          <button type="button" class="btn ghost small" id="f-clear" hidden>Limpiar filtros</button>
         </div>
-        <div id="catalog" class="catalog" aria-label="Catálogo de plantas"></div>
-        <div class="table-wrap">
-          <table><thead><tr><th>Planta</th><th>Altura</th><th>Cant.</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table>
-        </div>
-        <footer id="row-count"></footer>
-      </section>
-      <aside id="detail" aria-label="Ficha de planta"><p>Selecciona una planta para ver su ficha.</p></aside>
+        <p id="summary" class="muted">Abriendo inventario…</p>
+      </div>
+      <p class="notice"><span class="dot off" aria-hidden="true"></span>Estados de venta y reservas: los controla Grok desde fuera de la app. <strong>Conexión: no conectada.</strong> Aquí solo se muestran.</p>
+      <div id="draft-note" class="draft-note" hidden></div>
+      <div id="refs-note" class="draft-note" hidden></div>
+      <div id="catalog" class="catalog" aria-live="polite"></div>
+    </section>
+
+    <section id="page-compras" class="page" hidden></section>
+    <section id="page-movil" class="page" hidden></section>
+
+    <div id="startup-error" class="startup-error" hidden>
+      <p id="startup-message"></p>
+      <button type="button" class="btn" id="retry">Reintentar abrir inventario</button>
     </div>
-    <p id="status" role="status" aria-live="polite"></p>
-    <button id="retry" hidden>Reintentar abrir inventario</button>
   </main>
+
+  <p id="status" class="toast" role="status" aria-live="polite"></p>
+
+  <div id="sheet" class="sheet-backdrop" hidden>
+    <article class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" id="sheet-panel"></article>
+  </div>
+
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Fotos a pantalla completa"></div>
+
   <dialog id="modal"><div id="modal-body"></div></dialog>
+
+  <div id="update-overlay" class="update-overlay" hidden>
+    <div class="update-card" role="alertdialog" aria-modal="true" aria-labelledby="update-title" aria-describedby="update-subtitle">
+      <div class="update-icon" aria-hidden="true"><span class="icon" data-icon="cloud"></span></div>
+      <h2 id="update-title">Nueva actualización disponible</h2>
+      <p id="update-subtitle" class="update-subtitle">Inventario Vivero Rose</p>
+      <p class="update-versions"><span id="update-from">v—</span><span class="arrow" aria-hidden="true">→</span><strong id="update-to">v—</strong></p>
+      <div class="update-notes">
+        <h3>Novedades de esta versión</h3>
+        <ul id="update-notes"></ul>
+      </div>
+      <div id="update-progress" class="update-progress" hidden>
+        <div class="bar"><span id="update-bar"></span></div>
+        <p id="update-stage" class="muted"></p>
+      </div>
+      <p id="update-error" class="update-error" role="alert" hidden></p>
+      <button type="button" class="btn update-btn" id="install">Actualizar y reiniciar</button>
+      <button type="button" class="btn ghost small" id="update-offline" hidden>Seguir consultando sin editar</button>
+      <p class="update-foot">Tus plantas, fotografías y datos se conservarán.</p>
+      <p class="update-foot strong">Actualización obligatoria</p>
+    </div>
+  </div>
+
+  <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+  <input type="file" id="gallery-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
 </body>
 </html>

@@ -1,5 +1,17 @@
 # Cambios de Inventario Vivero Rose
 
+## 0.1.3 (preparada en la rama inventario-vista-v2, sin publicar)
+
+- Catálogo nuevo a todo el ancho, sin barra lateral: tarjetas agrupadas por categoría y nombre comercial, búsqueda instantánea y filtros de categoría, altura, disponibilidad y fotos pendientes. 4–5 tarjetas por fila en computadora y 2 en el celular.
+- Ficha por tipo de planta al tocar el nombre: galería, totales (disponibles, reservadas, vendidas, enfermería), ejemplares agrupados por altura con su ID, fotos propias de cada ejemplar, manual de cuidado e historial.
+- Fotos: carrusel con flechas, puntos y pantalla completa; tomar foto, subir de la galería, añadir más, elegir la principal y eliminar con confirmación (queda en el historial). La foto queda solo en el ejemplar elegido.
+- Se recuperan 104 fotos originales del 1/12 (Drive «Inventario San Francisco (privado)»), comprimidas a 1200 px y calidad 80, como «referencia del tipo»: no se asignan a un ejemplar ni a una altura. 56 archivos citados en el CSV siguen sin aparecer.
+- Estados de venta (Disponible, Reservada, Recién vendida, Vendida, Enfermería) solo se muestran; los controla Grok desde fuera y la conexión todavía no existe. Sin botones de vender ni reservar.
+- Manual de cuidado por planta: todo queda «Pendiente de verificar» hasta tener datos verificados con fuente.
+- Pestaña «Compras»: comparación de la recepción del 30/11 con el inventario (plantas nuevas, diferencias, posibles duplicados, fotos pendientes). Solo vista.
+- Pestaña «Móvil»: interfaz preparada; sincronización marcada como no conectada.
+- Actualización obligatoria con ventana central que no se puede cerrar: versión instalada → nueva, novedades, porcentaje de descarga e instalación, respaldo previo, reintento ante error y modo consulta si no hay conexión. Busca actualización al abrir, al volver a la app y cada 5 minutos.
+
 ## 0.1.2
 
 - Vista principal tipo tienda: cuadrícula de tarjetas con foto, nombre, descripción, altura, unidades y estado. Al tocar una tarjeta se abre la ficha actual. Se conservan la búsqueda y los filtros, y la vista de tabla sigue disponible con el botón «Tabla».

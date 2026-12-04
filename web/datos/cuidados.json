@@ -1,0 +1,5 @@
+{
+  "nota": "Manual de cuidado por tipo de planta. Solo se agregan datos verificados para la especie y el clima de Panamá, con su fuente (campo 'fuente'). Lo que no esté aquí se muestra como «Pendiente de verificar».",
+  "formato": { "SF-000": { "riego": { "valor": "texto verificado", "fuente": "referencia" } } },
+  "tipos": {}
+}
