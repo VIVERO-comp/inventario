@@ -1,6 +1,14 @@
 # Cambios de Inventario Vivero Rose
 
-## 0.1.3 (preparada en la rama inventario-vista-v2, sin publicar)
+## 0.1.4
+
+- Catálogo por tipo de planta: título grande con el total y debajo una fila de tarjetas, una por altura.
+- Cada tarjeta muestra foto, altura, cantidad y estado; al tocarla se abre ese ejemplar en la ficha.
+- Filas deslizables: flechas en la computadora y deslizar con el dedo en el celular.
+- Ventana de actualización renovada, con animaciones suaves y progreso en porcentaje.
+- Las novedades de cada versión se muestran en la ventana de actualización.
+
+## 0.1.3
 
 - Catálogo nuevo a todo el ancho, sin barra lateral: tarjetas agrupadas por categoría y nombre comercial, búsqueda instantánea y filtros de categoría, altura, disponibilidad y fotos pendientes. 4–5 tarjetas por fila en computadora y 2 en el celular.
 - Ficha por tipo de planta al tocar el nombre: galería, totales (disponibles, reservadas, vendidas, enfermería), ejemplares agrupados por altura con su ID, fotos propias de cada ejemplar, manual de cuidado e historial.

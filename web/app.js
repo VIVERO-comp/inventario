@@ -421,50 +421,96 @@ function countsLine(tally) {
   return line;
 }
 
-function typeCard(type) {
-  const card = el("article", undefined, "card");
-  card.dataset.type = type.id;
-  const slides = gallery(type);
-  const media = slider(slides, type.name, { lazy: true, empty: emptyLabel(type) });
-  if (slides[0]?.kind === "ref") media.append(el("span", "Referencia", "badge ref"));
-  const body = el("div", undefined, "card-body");
-  const name = el("button", type.name, "card-name");
-  name.type = "button";
-  name.addEventListener("click", () => run(() => openSheet(type.id)));
-  const heights = [...new Set(type.records.map((r) => r.altura_cm).filter(Boolean))];
-  const meta = el("p", [type.id, heights.length ? heights.slice(0, 3).join(" · ") + (heights.length > 3 ? " …" : "") + " cm" : "Altura pendiente"].join(" · "), "card-meta");
-  body.append(name, meta, countsLine(type.tally));
-  const actions = el("div", undefined, "card-actions");
-  actions.append(
-    btn("", () => photoFlow(type, "camera"), { icon: "camera", variant: "icon", title: "Tomar foto", edit: true }),
-    btn("", () => photoFlow(type, "gallery"), { icon: "image", variant: "icon", title: "Subir desde galería", edit: true }),
-    btn("Ver ficha", () => openSheet(type.id), { variant: "ghost", small: true }),
-  );
-  body.append(actions);
+function recordMatches(record, f) {
+  if (f.height && !matchesHeight(record, f.height)) return false;
+  if (f.availability === "sin-cantidad" && record._units !== null) return false;
+  if (f.availability === "Vendida" && !["Vendida", "Recién vendida"].includes(record._state)) return false;
+  if (f.availability && !["sin-cantidad", "Vendida"].includes(f.availability) && record._state !== f.availability) return false;
+  if (f.photos === "sin-ejemplar" && userPhotos(record.id_registro).length) return false;
+  return true;
+}
+
+/** Tarjeta-producto: un registro (una altura) del tipo. */
+function productCard(record, type) {
+  const card = el("button", undefined, "product " + stateClass(record._state));
+  card.type = "button";
+  card.dataset.record = record.id_registro;
+  card.setAttribute("aria-label", type.name + ", " + (record.altura_cm ? record.altura_cm + " cm" : "altura pendiente") + ", " + record.id_registro);
+  const media = el("div", undefined, "product-photo media");
+  media.append(placeholder(emptyLabel(type)));
+  const own = userPhotos(record.id_registro)[0];
+  if (own) media.append(imageFor({ kind: "own", id: own.id }, type.name));
+  else if (type.refs[0]) {
+    media.append(imageFor({ kind: "ref", id: type.refs[0].id }, type.name));
+    media.append(el("span", "Referencia del tipo", "badge ref"));
+  }
+  if (record.control_sugerido === "Individual" && record._units === 1) {
+    if (record._state === "Reservada") media.append(el("span", undefined, "mark-reserved"));
+    if (record._state === "Recién vendida") media.append(el("span", undefined, "mark-sold"));
+  }
+  if (record._state === "Enfermería") media.append(el("span", "Enfermería", "badge nurse"));
+  const body = el("div", undefined, "product-body");
+  const top = el("div", undefined, "product-top");
+  top.append(el("strong", record.altura_cm ? record.altura_cm + " cm" : "Altura pendiente", "product-height"),
+    el("span", record._state, "pill " + stateClass(record._state)));
+  body.append(top,
+    el("p", record._units === null ? "Cantidad pendiente" : fmt(record._units) + (record._units === 1 ? " unidad" : " unidades"), "product-qty"),
+    el("p", record.id_registro, "product-id"));
   card.append(media, body);
+  card.addEventListener("click", () => run(() => openSheet(type.id, record.id_registro)));
   return card;
 }
+
+function typeSection(type, records) {
+  const section = el("section", undefined, "type-row");
+  section.dataset.type = type.id;
+  const head = el("div", undefined, "type-head");
+  const title = el("button", undefined, "type-title");
+  title.type = "button";
+  title.append(el("span", type.name, "type-name"), el("span", fmt(type.tally.total) + (type.tally.total === 1 ? " unidad" : " unidades") + (type.tally.unknown ? " + " + type.tally.unknown + " sin contar" : ""), "type-total"));
+  title.addEventListener("click", () => run(() => openSheet(type.id)));
+  const meta = el("div", undefined, "type-meta");
+  meta.append(el("span", type.category + " · " + type.id, "muted"));
+  const tools = el("div", undefined, "type-tools");
+  tools.append(
+    btn("", () => photoFlow(type, "camera"), { icon: "camera", variant: "icon", title: "Tomar foto", edit: true }),
+    btn("", () => photoFlow(type, "gallery"), { icon: "image", variant: "icon", title: "Subir desde galería", edit: true }),
+  );
+  const prev = btn("", () => scroller.scrollBy({ left: -scroller.clientWidth * 0.85, behavior: "smooth" }), { icon: "left", variant: "icon row-nav", title: "Anteriores" });
+  const next = btn("", () => scroller.scrollBy({ left: scroller.clientWidth * 0.85, behavior: "smooth" }), { icon: "right", variant: "icon row-nav", title: "Siguientes" });
+  tools.append(prev, next);
+  head.append(title, meta, tools);
+  const scroller = el("div", undefined, "product-row");
+  scroller.append(...records.map((record) => productCard(record, type)));
+  const updateNav = () => {
+    const overflow = scroller.scrollWidth > scroller.clientWidth + 4;
+    prev.hidden = next.hidden = !overflow;
+    prev.disabled = scroller.scrollLeft <= 2;
+    next.disabled = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 2;
+  };
+  scroller.addEventListener("scroll", updateNav, { passive: true });
+  requestAnimationFrame(updateNav);
+  rowObservers.add(updateNav);
+  section.append(head, scroller);
+  return section;
+}
+
+const rowObservers = new Set();
+window.addEventListener("resize", () => rowObservers.forEach((fn) => fn()));
 
 function renderCatalog() {
   if (!state.model) return;
   state.types = buildTypes();
   const f = filters();
-  const visible = state.types.filter((type) => typeMatches(type, f));
-  const sections = new Map();
+  const order = (c) => (c === "Por identificar" ? 2 : c === "Otras plantas" ? 1 : 0);
+  const visible = state.types.filter((type) => typeMatches(type, f))
+    .sort((a, b) => order(a.category) - order(b.category) || a.category.localeCompare(b.category, "es") || a.name.localeCompare(b.name, "es"));
+  rowObservers.clear();
+  const nodes = [];
   for (const type of visible) {
-    if (!sections.has(type.category)) sections.set(type.category, []);
-    sections.get(type.category).push(type);
+    const records = type.records.filter((r) => recordMatches(r, f));
+    if (records.length) nodes.push(typeSection(type, records));
   }
-  const ordered = [...sections.entries()].sort((a, b) => (a[0] === "Otras plantas") - (b[0] === "Otras plantas") || (a[0] === "Por identificar") - (b[0] === "Por identificar") || a[0].localeCompare(b[0], "es"));
-  const nodes = ordered.map(([name, list]) => {
-    const section = el("section", undefined, "group");
-    const head = el("div", undefined, "group-head");
-    head.append(el("h2", name), el("span", list.length + (list.length === 1 ? " tipo" : " tipos"), "muted"));
-    const grid = el("div", undefined, "grid");
-    grid.append(...list.map(typeCard));
-    section.append(head, grid);
-    return section;
-  });
   if (!nodes.length) nodes.push(el("p", "No hay plantas para esta búsqueda o filtros.", "empty"));
   $("catalog").replaceChildren(...nodes);
   const categories = [...new Set(state.types.map((t) => t.category))].sort((a, b) => a.localeCompare(b, "es"));
@@ -475,7 +521,7 @@ function renderCatalog() {
   const records = state.model.records.length;
   const units = state.types.reduce((sum, t) => sum + t.tally.total, 0);
   const withPhoto = state.types.filter((t) => t.own.length || t.refs.length).length;
-  $("summary").textContent = fmt(visible.length) + " de " + fmt(state.types.length) + " tipos · " + fmt(records) + " registros · " + fmt(units) + " unidades · " + fmt(withPhoto) + " tipos con foto · v" + state.model.version;
+  $("summary").textContent = fmt(nodes.filter((n) => n.classList.contains("type-row")).length) + " de " + fmt(state.types.length) + " tipos · " + fmt(records) + " registros · " + fmt(units) + " unidades · " + fmt(withPhoto) + " tipos con foto · v" + state.model.version;
   $("f-clear").hidden = !Object.values(f).some(Boolean);
   enforceUpdate();
 }
@@ -486,12 +532,19 @@ function currentType() {
   return state.types?.find((t) => t.id === state.sheetType) ?? null;
 }
 
-function openSheet(typeId) {
+function openSheet(typeId, recordId = null) {
   state.sheetType = typeId;
   renderSheet();
   $("sheet").hidden = false;
   document.body.classList.add("locked");
   $("sheet-panel").focus();
+  if (recordId) {
+    const target = $("sheet-panel").querySelector('.specimen[data-record="' + CSS.escape(recordId) + '"]');
+    if (target) {
+      target.classList.add("focus");
+      requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
+    }
+  } else $("sheet").scrollTop = 0;
 }
 
 function closeSheet() {
@@ -526,6 +579,7 @@ function photoTile(photo, record) {
 
 function specimenCard(record) {
   const card = el("div", undefined, "specimen " + stateClass(record._state));
+  card.dataset.record = record.id_registro;
   const media = el("div", undefined, "specimen-photo media");
   const photos = userPhotos(record.id_registro);
   media.append(placeholder("Sin foto del ejemplar"));
@@ -1011,14 +1065,20 @@ function updateProgress(payload) {
   box.hidden = false;
   const bar = $("update-bar");
   const stage = $("update-stage");
-  if (payload.stage === "backup") { bar.style.setProperty("width", "4%"); stage.textContent = "Creando respaldo de tus datos…"; }
+  const pctLabel = $("update-pct");
+  const set = (pct, text, label = pct === null ? "" : pct + " %") => {
+    if (pct !== null) { bar.style.setProperty("width", pct + "%"); bar.parentElement.setAttribute("aria-valuenow", String(pct)); }
+    stage.textContent = text;
+    pctLabel.textContent = label;
+  };
+  if (payload.stage === "backup") set(3, "Creando respaldo de tus datos…", "");
   if (payload.stage === "download") {
     const pct = payload.total ? Math.min(100, Math.round((payload.downloaded / payload.total) * 100)) : null;
-    bar.style.setProperty("width", (pct ?? 50) + "%");
-    stage.textContent = pct === null ? "Descargando… " + (payload.downloaded / 1048576).toFixed(1) + " MB" : "Descargando… " + pct + " %";
+    if (pct === null) set(null, "Descargando…", (payload.downloaded / 1048576).toFixed(1) + " MB");
+    else set(pct, "Descargando la actualización…");
   }
-  if (payload.stage === "install") { bar.style.setProperty("width", "100%"); stage.textContent = "Instalando la actualización…"; }
-  if (payload.stage === "restart") stage.textContent = "Reiniciando…";
+  if (payload.stage === "install") set(100, "Instalando…", "100 %");
+  if (payload.stage === "restart") set(100, "Reiniciando la app…", "100 %");
 }
 
 async function installUpdate() {

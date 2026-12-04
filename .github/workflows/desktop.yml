@@ -81,6 +81,14 @@ jobs:
         run: node scripts/release-config.cjs
       # Sin certificado de Apple, el paso anterior deja firma ad-hoc ("-").
       # No redefinir APPLE_* aquí: si quedan vacíos, Tauri intenta notariar y falla.
+      - name: Notas de la versión desde CHANGELOG.md
+        if: inputs.publish
+        id: notes
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          body=$(awk -v v="## $version" '$0==v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | sed '/^$/d')
+          { echo "body<<EOF_NOTES"; echo "$body"; echo "EOF_NOTES"; } >> "$GITHUB_OUTPUT"
       - name: Compilar versión firmada y preparar publicación
         if: inputs.publish
         uses: tauri-apps/tauri-action@v0
@@ -91,7 +99,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Inventario Vivero Rose v__VERSION__
-          releaseBody: "Instaladores de Mac y Windows. Consulta CHANGELOG.md para ver los cambios."
+          releaseBody: ${{ steps.notes.outputs.body || 'Instaladores de Mac y Windows. Consulta CHANGELOG.md para ver los cambios.' }}
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

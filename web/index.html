@@ -94,8 +94,8 @@
         <ul id="update-notes"></ul>
       </div>
       <div id="update-progress" class="update-progress" hidden>
-        <div class="bar"><span id="update-bar"></span></div>
-        <p id="update-stage" class="muted"></p>
+        <div class="update-progress-head"><span id="update-stage">Preparando…</span><strong id="update-pct"></strong></div>
+        <div class="bar" role="progressbar" aria-labelledby="update-stage" aria-valuemin="0" aria-valuemax="100"><span id="update-bar"></span></div>
       </div>
       <p id="update-error" class="update-error" role="alert" hidden></p>
       <button type="button" class="btn update-btn" id="install">Actualizar y reiniciar</button>
